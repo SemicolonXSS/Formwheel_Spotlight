@@ -98,7 +98,7 @@ for(let i=0;i<7;i++){
  const emoji=document.createElement("div");emoji.className="emoji";emoji.textContent=p.emoji;
  const name=document.createElement("div");name.className="project";name.textContent=p.name;
  const status=document.createElement("div");status.className="status";status.textContent=day===todayDay?"오늘의 주인공":day<todayDay?"지난 Spotlight":"곧 공개";
- el.append(date,emoji,name,status);schedule.appendChild(el);
+ if(day===todayDay)el.setAttribute("aria-current","date");const link=document.createElement("a");link.href=p.url;link.textContent="프로젝트 보기";link.style.fontSize="12px";el.append(date,emoji,name,status,link);schedule.appendChild(el);
 }
 document.getElementById("share").addEventListener("click",async()=>{
  const payload={title:"오늘의 Formwheel Spotlight — "+featured.name,text:featured.challenge,url:location.href};
@@ -179,56 +179,17 @@ document.getElementById("share").addEventListener("click",async()=>{
  render();
 })();
 
-(function runDailyReveal(){
- const overlay=document.getElementById("daily-reveal");
+(function initReveal(){
+ const overlay=document.getElementById("daily-reveal"),skip=document.getElementById("reveal-skip"),replay=document.getElementById("replay-reveal");
  const key="formwheel.spotlight.reveal."+today;
- let seen=false;
- try{seen=localStorage.getItem(key)==="1"}catch(e){}
- if(seen)return;
- // Mark as seen when the reveal actually starts. No account or backend required.
- try{
-   localStorage.setItem(key,"1");
-   // Keep only the current day's Spotlight reveal marker.
-   for(let i=localStorage.length-1;i>=0;i--){
-     const k=localStorage.key(i);
-     if(k&&k.startsWith("formwheel.spotlight.reveal.")&&k!==key)localStorage.removeItem(k);
-   }
- }catch(e){}
- document.getElementById("reveal-emoji").textContent=featured.emoji;
- document.getElementById("reveal-name").textContent=featured.name;
- overlay.hidden=false;
- document.body.style.overflow="hidden";
- const skip=document.getElementById("reveal-skip");
- skip.focus({preventScroll:true});
- let closed=false;
- const finish=()=>{
-   if(closed)return;
-   closed=true;
-   overlay.classList.add("leave");
-   document.body.style.overflow="";
-   window.setTimeout(()=>{overlay.hidden=true;overlay.classList.remove("play","leave");document.getElementById("play").focus({preventScroll:true})},550);
- };
- skip.addEventListener("click",finish,{once:true});
- overlay.addEventListener("keydown",e=>{if(e.key==="Escape")finish()});
- overlay.classList.add("play");
- window.setTimeout(finish,4400);
- if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)window.setTimeout(finish,900);
+ let timer=null,previous=null,overflow="",active=false;
+ function close(){if(!active)return;active=false;clearTimeout(timer);overlay.hidden=true;overlay.classList.remove("play","leave");document.body.style.overflow=overflow;previous?.focus({preventScroll:true});}
+ function open(){if(active)return;active=true;previous=document.activeElement;overflow=document.body.style.overflow;document.getElementById("reveal-emoji").textContent=featured.emoji;document.getElementById("reveal-name").textContent=featured.name;overlay.hidden=false;document.body.style.overflow="hidden";overlay.classList.add("play");skip.focus({preventScroll:true});timer=setTimeout(close,matchMedia("(prefers-reduced-motion: reduce)").matches?900:4400);}
+ skip.addEventListener("click",close);replay.addEventListener("click",open);
+ document.addEventListener("keydown",e=>{if(!active)return;if(e.key==="Escape"){e.preventDefault();close()}else if(e.key==="Tab"){e.preventDefault();skip.focus()}});
+ let seen=false;try{seen=localStorage.getItem(key)==="1"}catch(e){}
+ if(!seen){open();try{localStorage.setItem(key,"1");for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith("formwheel.spotlight.reveal.")&&k!==key)localStorage.removeItem(k)}}catch(e){}}
 })();
-// Users can replay the introduction without earning an extra visit reward.
-document.getElementById("replay-reveal").addEventListener("click",()=>{
- const overlay=document.getElementById("daily-reveal");
- overlay.classList.remove("leave","play");
- overlay.hidden=false;
- document.getElementById("reveal-emoji").textContent=featured.emoji;
- document.getElementById("reveal-name").textContent=featured.name;
- document.body.style.overflow="hidden";
- void overlay.offsetWidth;
- overlay.classList.add("play");
- const close=()=>{overlay.hidden=true;overlay.classList.remove("play","leave");document.body.style.overflow="";};
- const skip=document.getElementById("reveal-skip");
- skip.addEventListener("click",close,{once:true});
- setTimeout(close,window.matchMedia("(prefers-reduced-motion: reduce)").matches?900:4400);
-});
 </script>
 <script type="module" src="https://semicolonxss.github.io/Formwheel/assets/live-presence.js?v=20261017-duration"></script>
 
